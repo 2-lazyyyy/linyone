@@ -1958,7 +1958,14 @@ export default function AdminPage() {
                       .map((pin) => (
                         <TableRow key={pin.id}>
                           <TableCell>
-                            <Badge variant={pin.type === "safe" ? "secondary" : "destructive"}>
+                            <Badge
+                              variant={pin.type === "shelter" || pin.type === "safe" ? "default" : "destructive"}
+                              className={
+                                pin.type === "shelter" || pin.type === "safe"
+                                  ? "bg-green-600 hover:bg-green-700 text-white border-transparent"
+                                  : ""
+                              }
+                            >
                               {pin.type}
                             </Badge>
                           </TableCell>
