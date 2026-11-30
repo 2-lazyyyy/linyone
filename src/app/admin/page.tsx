@@ -119,11 +119,28 @@ interface PlatformUser {
   last_login?: string;
 }
 
+interface AdminPin {
+  id: string;
+  type: string;
+  title?: string | null;
+  description?: string | null;
+  phone?: string | null;
+  latitude: number;
+  longitude: number;
+  status: string;
+  created_at: string;
+}
+
 export default function AdminPage() {
   const { t } = useLanguage();
   const { user } = useAuth();
   const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [platformUsers, setPlatformUsers] = useState<PlatformUser[]>([]);
+  const [adminPins, setAdminPins] = useState<AdminPin[]>([]);
+  const [pinFilter, setPinFilter] = useState<string>("all");
+  const [deletePinId, setDeletePinId] = useState<string | null>(null);
+  const [deletePinDialogOpen, setDeletePinDialogOpen] = useState(false);
+  const [isDeletingPin, setIsDeletingPin] = useState(false);
   const [userFilter, setUserFilter] = useState<
     "all" | "tracking_volunteer" | "user" | "organization" | "admin"
   >("all");
@@ -297,6 +314,53 @@ export default function AdminPage() {
     }
   };
 
+  const fetchPins = async () => {
+    try {
+      const { data, error } = await supabase
+        .from('pins')
+        .select('id, type, title, description, phone, latitude, longitude, status, created_at')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Error fetching pins:', error);
+        return;
+      }
+
+      setAdminPins((data as AdminPin[]) || []);
+    } catch (error) {
+      console.error('Error fetching pins:', error);
+      setAdminPins([]);
+    }
+  };
+
+  const handleDeletePin = async () => {
+    if (!deletePinId) return;
+
+    setIsDeletingPin(true);
+    try {
+      await supabase.from('pin_items').delete().eq('pin_id', deletePinId);
+      const { error } = await supabase
+        .from('pins')
+        .delete()
+        .eq('id', deletePinId);
+
+      if (error) {
+        console.error('Error deleting pin:', error);
+        alert('Error deleting pin: ' + error.message);
+        return;
+      }
+
+      setAdminPins((prev) => prev.filter((p) => p.id !== deletePinId));
+      setDeletePinId(null);
+      setDeletePinDialogOpen(false);
+    } catch (error) {
+      console.error('Error deleting pin:', error);
+      alert('Error deleting pin');
+    } finally {
+      setIsDeletingPin(false);
+    }
+  };
+
   // Load data on component mount
   useEffect(() => {
     if (user && user.role === "admin") {
@@ -306,7 +370,7 @@ export default function AdminPage() {
 
   const loadData = async () => {
     setLoading(true);
-    await Promise.all([fetchOrganizations(), fetchUsers()]);
+    await Promise.all([fetchOrganizations(), fetchUsers(), fetchPins()]);
     setLoading(false);
   };
 
@@ -840,7 +904,7 @@ export default function AdminPage() {
         </div>
 
         <Tabs defaultValue="organizations" className="space-y-6">
-          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-2 h-auto p-2">
+          <TabsList className="grid w-full grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2 h-auto p-2">
             <TabsTrigger
               value="organizations"
               className="flex items-center justify-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3"
@@ -853,6 +917,11 @@ export default function AdminPage() {
               <Users className="w-3 h-3 sm:w-4 sm:h-4" />
               <span className="hidden xs:inline">Manage Users</span>
               <span className="xs:hidden">Users</span>
+            </TabsTrigger>
+            <TabsTrigger value="pins" className="flex items-center justify-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3">
+              <MapPin className="w-3 h-3 sm:w-4 sm:h-4" />
+              <span className="hidden xs:inline">Manage Pins ({adminPins.length})</span>
+              <span className="xs:hidden">Pins</span>
             </TabsTrigger>
             <TabsTrigger value="analytics" className="flex items-center justify-center gap-1 sm:gap-2 text-xs sm:text-sm px-2 sm:px-3">
               <BarChart3 className="w-3 h-3 sm:w-4 sm:h-4" />
@@ -1835,6 +1904,134 @@ export default function AdminPage() {
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Pins Management */}
+          <TabsContent value="pins" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <CardTitle className="flex items-center gap-2">
+                      <MapPin className="w-5 h-5 text-red-500" />
+                      Manage Pins
+                    </CardTitle>
+                    <CardDescription>
+                      Review and delete map pins across the platform
+                    </CardDescription>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Select value={pinFilter} onValueChange={setPinFilter}>
+                      <SelectTrigger className="w-36">
+                        <SelectValue placeholder="Filter status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Status</SelectItem>
+                        <SelectItem value="pending">Pending</SelectItem>
+                        <SelectItem value="confirmed">Confirmed</SelectItem>
+                        <SelectItem value="completed">Completed</SelectItem>
+                        <SelectItem value="cancelled">Cancelled</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <Button onClick={fetchPins} variant="outline" size="sm" isLoading={loading}>
+                      Refresh
+                    </Button>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Description</TableHead>
+                      <TableHead>Phone</TableHead>
+                      <TableHead>Coordinates</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Created</TableHead>
+                      <TableHead>Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {adminPins
+                      .filter((p) => pinFilter === "all" || p.status === pinFilter)
+                      .map((pin) => (
+                        <TableRow key={pin.id}>
+                          <TableCell>
+                            <Badge variant={pin.type === "safe" ? "secondary" : "destructive"}>
+                              {pin.type}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="max-w-xs truncate">
+                            {pin.description || pin.title || "—"}
+                          </TableCell>
+                          <TableCell>{pin.phone || "—"}</TableCell>
+                          <TableCell className="text-xs text-gray-500">
+                            {Number(pin.latitude).toFixed(4)}, {Number(pin.longitude).toFixed(4)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{pin.status}</Badge>
+                          </TableCell>
+                          <TableCell className="text-xs text-gray-500">
+                            {pin.created_at ? new Date(pin.created_at).toLocaleString() : "—"}
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={() => {
+                                setDeletePinId(pin.id);
+                                setDeletePinDialogOpen(true);
+                              }}
+                            >
+                              <Trash2 className="w-4 h-4 mr-1" />
+                              Delete
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    {adminPins.filter((p) => pinFilter === "all" || p.status === pinFilter).length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={7} className="text-center text-gray-500 py-8">
+                          No pins found.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            <Dialog open={deletePinDialogOpen} onOpenChange={setDeletePinDialogOpen}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Delete Pin</DialogTitle>
+                  <DialogDescription>
+                    Are you sure you want to permanently delete this pin and its associated items? This action cannot be undone.
+                  </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setDeletePinDialogOpen(false);
+                      setDeletePinId(null);
+                    }}
+                    disabled={isDeletingPin}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    onClick={handleDeletePin}
+                    isLoading={isDeletingPin}
+                    disabled={isDeletingPin}
+                  >
+                    Delete Pin
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </TabsContent>
         </Tabs>
       </div>

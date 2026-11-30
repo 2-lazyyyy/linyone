@@ -647,10 +647,10 @@ export async function deletePin(
   userRole?: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
-    // Verify authorization: only organizations can delete pins
-    if (userRole !== 'organization') {
-      console.error('Authorization failed: Only organizations can delete pins')
-      return { success: false, error: 'Only organizations can delete pins' }
+    // Verify authorization: only admins or organizations can delete pins
+    if (userRole !== 'organization' && userRole !== 'admin') {
+      console.error('Authorization failed: Only admins or organizations can delete pins')
+      return { success: false, error: 'Only admins or organizations can delete pins' }
     }
 
     // First, delete all pin_items for this pin
