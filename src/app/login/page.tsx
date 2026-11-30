@@ -134,11 +134,11 @@ export default function LoginPage() {
           <div className="flex items-center justify-center mb-4">
               <img
                 src="/LinYone-logo.png"
-                alt="LinYone"
+                alt="Rescura"
                 className="h-16 w-auto [clip-path:polygon(50%_0%,_100%_20%,_100%_75%,_50%_100%,_0%_75%,_0%_20%)]"
               />
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">LinYone</h1>
+          <h1 className="text-2xl font-bold text-gray-900">Rescura</h1>
           <p className="text-gray-600">{t('auth.login')}</p>
         </div>
 

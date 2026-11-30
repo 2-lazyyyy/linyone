@@ -15,7 +15,7 @@ import AIChatWrapper from "@/components/ai-chat-wrapper";
 // Use system/fallback fonts defined in globals.css
 
 export const metadata: Metadata = {
-  // ... your existing metadata ...
+  title: "Rescura",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
